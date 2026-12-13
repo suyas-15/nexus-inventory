@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 *.log
 receipt.pdf
+testing/jmeter/results/

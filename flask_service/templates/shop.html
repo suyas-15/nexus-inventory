@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Shop - NEXUS INVENTORY{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h1 class="brand">NEXUS INVENTORY</h1>
+  <a href="/shop" class="active">Shop</a>
+  <a href="/purchases">My Purchases</a>
+  <span class="spacer"></span>
+  <span class="who" id="who"></span>
+  <button id="logoutBtn" type="button">Logout</button>
+</div>
+<div class="page">
+  <h2>Products</h2>
+  <div id="products" class="grid"></div>
+
+  <div class="panel">
+    <h2>Your cart</h2>
+    <div id="cart"></div>
+    <div class="checkout" id="checkoutRow" style="display:none">
+      <label for="method" style="margin:0">Payment</label>
+      <select id="method">
+        <option value="upi">UPI</option>
+        <option value="card">Card</option>
+        <option value="cash">Cash</option>
+      </select>
+      <button class="btn" id="buyBtn" type="button">Buy now</button>
+    </div>
+    <div id="msg" class="msg"></div>
+    <div id="result"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  let products = [];
+  const cart = {};  // product_id -> quantity
+  const money = (v) => "Rs. " + Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+
+  function el(tag, text, cls) {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;   // textContent => HTML injection nahi hoti
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  function renderProducts() {
+    const box = document.getElementById("products");
+    box.replaceChildren();
+    if (!products.length) { box.append(el("div", "Abhi koi product nahi hai.", "empty")); return; }
+    products.forEach((p) => {
+      const card = el("div", undefined, "product");
+      card.append(el("h3", p.name));
+      card.append(el("div", p.sku + " | " + p.category + " | GST " + p.tax_percent + "%", "meta"));
+      card.append(el("div", money(p.price), "price"));
+      const row = el("div", undefined, "row");
+      const qty = el("input"); qty.type = "number"; qty.min = "1"; qty.value = "1";
+      const add = el("button", "Add", "btn");
+      add.type = "button";
+      add.addEventListener("click", () => {
+        const q = parseInt(qty.value, 10);
+        if (!q || q < 1) return;
+        cart[p.id] = (cart[p.id] || 0) + q;
+        renderCart();
+      });
+      row.append(qty, add);
+      card.append(row);
+      box.append(card);
+    });
+  }
+
+  function renderCart() {
+    const box = document.getElementById("cart");
+    box.replaceChildren();
+    const ids = Object.keys(cart);
+    document.getElementById("checkoutRow").style.display = ids.length ? "flex" : "none";
+    if (!ids.length) { box.append(el("div", "Cart khaali hai.", "empty")); return; }
+
+    const table = el("table");
+    const head = el("tr");
+    ["Product", "Qty", "Price", "Line total", ""].forEach((h, i) => {
+      head.append(el("th", h, i >= 1 && i <= 3 ? "num" : ""));
+    });
+    table.append(head);
+
+    let subtotal = 0;
+    ids.forEach((id) => {
+      const p = products.find((x) => String(x.id) === id);
+      if (!p) return;
+      const line = Number(p.price) * cart[id];
+      subtotal += line;
+      const tr = el("tr");
+      tr.append(el("td", p.name));
+      tr.append(el("td", String(cart[id]), "num"));
+      tr.append(el("td", money(p.price), "num"));
+      tr.append(el("td", money(line), "num"));
+      const td = el("td");
+      const rm = el("button", "Remove", "btn ghost");
+      rm.type = "button";
+      rm.addEventListener("click", () => { delete cart[id]; renderCart(); });
+      td.append(rm);
+      tr.append(td);
+      table.append(tr);
+    });
+    box.append(table);
+    box.append(el("p", "Subtotal (approx): " + money(subtotal) +
+      ". Discount aur GST final bill mein server calculate karega.", "empty"));
+  }
+
+  async function openReceipt(billId) {
+    const w = window.open("", "_blank");   // pehle tab kholo, warna popup block ho sakta hai
+    const res = await apiFetch("/bills/" + billId + "/receipt");
+    if (!res.ok) { if (w) w.close(); alert("Receipt nahi mili"); return; }
+    const blob = await res.blob();
+    w.location = URL.createObjectURL(blob);
+  }
+
+  document.getElementById("buyBtn").addEventListener("click", async () => {
+    const msg = document.getElementById("msg");
+    const result = document.getElementById("result");
+    const btn = document.getElementById("buyBtn");
+    msg.textContent = ""; msg.className = "msg"; result.replaceChildren();
+    btn.disabled = true;
+    const items = Object.keys(cart).map((id) => ({ product_id: Number(id), quantity: cart[id] }));
+    try {
+      const res = await apiFetch("/bills", {
+        method: "POST",
+        body: JSON.stringify({ items, payment_method: document.getElementById("method").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        msg.textContent = errorText(data);
+        msg.className = "msg error";
+      } else {
+        Object.keys(cart).forEach((k) => delete cart[k]);
+        renderCart();
+        const box = el("div", undefined, "success-box");
+        box.append(el("div", "Purchase successful! Invoice: " + data.invoice_number));
+        box.append(el("div", "Total paid: " + money(data.total)));
+        const r = el("button", "Open receipt (PDF)", "btn");
+        r.type = "button";
+        r.style.marginTop = "10px";
+        r.addEventListener("click", () => openReceipt(data.id));
+        box.append(r);
+        result.append(box);
+      }
+    } catch (e) {
+      msg.textContent = "Server se connect nahi hua.";
+      msg.className = "msg error";
+    }
+    btn.disabled = false;
+  });
+
+  document.getElementById("logoutBtn").addEventListener("click", logout);
+
+  (async () => {
+    const me = await apiFetch("/auth/me");
+    if (!me.ok) { window.location.href = "/login"; return; }
+    const user = await me.json();
+    document.getElementById("who").textContent = user.name + " (" + user.role + ")";
+    const res = await apiFetch("/products");
+    if (res.ok) products = await res.json();
+    renderProducts();
+    renderCart();
+  })();
+</script>
+{% endblock %}

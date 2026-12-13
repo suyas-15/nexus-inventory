@@ -1,0 +1,165 @@
+{
+  "info": {
+    "name": "NEXUS INVENTORY",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000/api/v1" },
+    { "key": "admin_email", "value": "CHANGE_ME" },
+    { "key": "admin_password", "value": "CHANGE_ME" },
+    { "key": "cust_email", "value": "rahul@example.com" },
+    { "key": "cust_password", "value": "Rahul1234" }
+  ],
+  "item": [
+    {
+      "name": "01 Admin login",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Response time < 1000ms', () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+        "pm.collectionVariables.set('admin_token', pm.response.json().access_token);"
+      ] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/auth/login",
+        "body": { "mode": "raw", "raw": "{\"email\":\"{{admin_email}}\",\"password\":\"{{admin_password}}\"}" } }
+    },
+    {
+      "name": "02 Customer login",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "const j = pm.response.json();",
+        "pm.collectionVariables.set('cust_token', j.access_token);",
+        "pm.collectionVariables.set('cust_refresh', j.refresh_token);"
+      ] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/auth/login",
+        "body": { "mode": "raw", "raw": "{\"email\":\"{{cust_email}}\",\"password\":\"{{cust_password}}\"}" } }
+    },
+    {
+      "name": "03 Wrong password (expect 401)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 401', () => pm.response.to.have.status(401));"
+      ] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/auth/login",
+        "body": { "mode": "raw", "raw": "{\"email\":\"{{cust_email}}\",\"password\":\"galat12345\"}" } }
+    },
+    {
+      "name": "04 Missing token (expect 401)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 401', () => pm.response.to.have.status(401));"
+      ] } }],
+      "request": { "method": "GET", "url": "{{base_url}}/products" }
+    },
+    {
+      "name": "05 Invalid token (expect 401)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 401', () => pm.response.to.have.status(401));"
+      ] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer abc.def.ghi" }],
+        "url": "{{base_url}}/products" }
+    },
+    {
+      "name": "06 Customer on admin API (expect 403)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 403', () => pm.response.to.have.status(403));"
+      ] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{cust_token}}" }],
+        "url": "{{base_url}}/dashboard" }
+    },
+    {
+      "name": "07 Admin dashboard (expect 200)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Has 7 days of sales', () => pm.expect(pm.response.json().sales_last_7_days.length).to.eql(7));"
+      ] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+        "url": "{{base_url}}/dashboard" }
+    },
+    {
+      "name": "08 List products",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Is a list', () => pm.expect(pm.response.json()).to.be.an('array'));"
+      ] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{cust_token}}" }],
+        "url": "{{base_url}}/products" }
+    },
+    {
+      "name": "09 Customer creates product (expect 403)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 403', () => pm.response.to.have.status(403));"
+      ] } }],
+      "request": { "method": "POST", "header": [
+          { "key": "Authorization", "value": "Bearer {{cust_token}}" },
+          { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/products",
+        "body": { "mode": "raw", "raw": "{\"sku\":\"HACK-1\",\"name\":\"Hack\",\"price\":1}" } }
+    },
+    {
+      "name": "10 Negative price (expect 422)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 422', () => pm.response.to.have.status(422));"
+      ] } }],
+      "request": { "method": "POST", "header": [
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+          { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/products",
+        "body": { "mode": "raw", "raw": "{\"sku\":\"NEG-1\",\"name\":\"Bad\",\"price\":-5}" } }
+    },
+    {
+      "name": "11 Insufficient stock (expect 400)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 400', () => pm.response.to.have.status(400));",
+        "pm.test('Message mentions stock', () => pm.expect(pm.response.json().detail).to.include('Insufficient stock'));"
+      ] } }],
+      "request": { "method": "POST", "header": [
+          { "key": "Authorization", "value": "Bearer {{cust_token}}" },
+          { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/bills",
+        "body": { "mode": "raw", "raw": "{\"items\":[{\"product_id\":1,\"quantity\":99999}]}" } }
+    },
+    {
+      "name": "12 Purchase (expect 201)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 201', () => pm.response.to.have.status(201));",
+        "const b = pm.response.json();",
+        "pm.test('Has invoice number', () => pm.expect(b.invoice_number).to.match(/^INV-/));",
+        "pm.test('Price snapshot saved', () => pm.expect(b.items[0].unit_price).to.be.a('string'));",
+        "pm.collectionVariables.set('bill_id', b.id);"
+      ] } }],
+      "request": { "method": "POST", "header": [
+          { "key": "Authorization", "value": "Bearer {{cust_token}}" },
+          { "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/bills",
+        "body": { "mode": "raw", "raw": "{\"items\":[{\"product_id\":1,\"quantity\":1}],\"payment_method\":\"upi\"}" } }
+    },
+    {
+      "name": "13 Receipt PDF (expect 200)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Is PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));"
+      ] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{cust_token}}" }],
+        "url": "{{base_url}}/bills/{{bill_id}}/receipt" }
+    },
+    {
+      "name": "14 Refresh token (expect 200)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('New access token', () => pm.expect(pm.response.json().access_token).to.be.a('string'));"
+      ] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/auth/refresh",
+        "body": { "mode": "raw", "raw": "{\"refresh_token\":\"{{cust_refresh}}\"}" } }
+    },
+    {
+      "name": "15 Reuse old refresh token (expect 401)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Status 401 (revoked)', () => pm.response.to.have.status(401));"
+      ] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/auth/refresh",
+        "body": { "mode": "raw", "raw": "{\"refresh_token\":\"{{cust_refresh}}\"}" } }
+    }
+  ]
+}

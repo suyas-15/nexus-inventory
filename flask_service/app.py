@@ -33,5 +33,15 @@ def app_home():
     return render_template("app_home.html")
 
 
+@app.get("/shop")
+def shop_page():
+    return render_template("shop.html")
+
+
+@app.get("/purchases")
+def purchases_page():
+    return render_template("purchases.html")
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5001, debug=True)
