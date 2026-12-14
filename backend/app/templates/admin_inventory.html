@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Inventory - NEXUS INVENTORY{% endblock %}
+{% block content %}
+{% include "_admin_nav.html" %}
+<div class="page wide">
+  <h2>Inventory</h2>
+
+  <div class="panel" style="margin-top:0">
+    <h3>Add warehouse</h3>
+    <form id="whForm" class="formgrid">
+      <div><label>Name</label><input name="name" required minlength="2" placeholder="Indore Warehouse"></div>
+      <div><label>Location</label><input name="location" placeholder="Indore"></div>
+      <div><button class="btn" type="submit">Add warehouse</button></div>
+    </form>
+    <div id="msg0" class="msg"></div>
+  </div>
+
+  <div class="panel">
+    <h3>Stock in / out</h3>
+    <div class="formgrid">
+      <div><label>Product</label><select id="sp"></select></div>
+      <div><label>Warehouse</label><select id="sw"></select></div>
+      <div><label>Quantity</label><input id="sq" type="number" min="1" value="10"></div>
+      <div><button class="btn" id="inBtn" type="button">Stock in</button></div>
+      <div><button class="btn ghost" id="outBtn" type="button">Stock out</button></div>
+    </div>
+    <div id="msg1" class="msg"></div>
+  </div>
+
+  <div class="panel">
+    <h3>Transfer between warehouses</h3>
+    <div class="formgrid">
+      <div><label>Product</label><select id="tp"></select></div>
+      <div><label>From</label><select id="fw"></select></div>
+      <div><label>To</label><select id="tw"></select></div>
+      <div><label>Quantity</label><input id="tq" type="number" min="1" value="5"></div>
+      <div><button class="btn" id="trBtn" type="button">Transfer</button></div>
+    </div>
+    <div id="msg2" class="msg"></div>
+  </div>
+
+  <div class="panel"><h3>Current stock</h3><div id="list"></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', path='js/admin.js') }}"></script>
+<script>
+  function fill(id, items, label) {
+    const s = $(id);
+    s.replaceChildren();
+    items.forEach((i) => {
+      const o = document.createElement("option");
+      o.value = i.id;
+      o.textContent = label(i);
+      s.append(o);
+    });
+  }
+
+  async function loadStock() {
+    const r = await call("/inventory");
+    const box = $("list");
+    box.replaceChildren();
+    const rows = r.data || [];
+    if (!rows.length) { box.append(h("div", "Abhi koi stock nahi hai. Upar se Stock in karo.", "empty")); return; }
+    const t = h("table");
+    const hd = h("tr");
+    ["Product", "SKU", "Warehouse", "Quantity", "Status"].forEach((x, i) =>
+      hd.append(h("th", x, i === 3 ? "num" : "")));
+    t.append(hd);
+    rows.forEach((x) => {
+      const tr = h("tr", undefined, x.low_stock ? "low" : "");
+      tr.append(h("td", x.product_name));
+      tr.append(h("td", x.sku));
+      tr.append(h("td", x.warehouse_name));
+      tr.append(h("td", String(x.quantity), "num"));
+      tr.append(h("td", x.low_stock ? "LOW STOCK" : "OK"));
+      t.append(tr);
+    });
+    box.append(t);
+  }
+
+  async function loadAll() {
+    const p = await call("/products");
+    const w = await call("/warehouses");
+    const products = p.data || [];
+    const warehouses = w.data || [];
+    ["sp", "tp"].forEach((id) => fill(id, products, (x) => x.name + " (" + x.sku + ")"));
+    ["sw", "fw", "tw"].forEach((id) => fill(id, warehouses, (x) => x.name));
+    await loadStock();
+  }
+
+  async function stock(kind) {
+    const res = await call("/stock/" + kind, "POST", {
+      product_id: Number($("sp").value),
+      warehouse_id: Number($("sw").value),
+      quantity: parseInt($("sq").value, 10),
+    });
+    if (res.ok) { say("msg1", "Stock " + kind + " ho gaya. Ab quantity: " + res.data.quantity, true); loadStock(); }
+    else say("msg1", errorText(res.data), false);
+  }
+
+  $("inBtn").addEventListener("click", () => stock("in"));
+  $("outBtn").addEventListener("click", () => stock("out"));
+
+  $("trBtn").addEventListener("click", async () => {
+    const res = await call("/stock/transfer", "POST", {
+      product_id: Number($("tp").value),
+      from_warehouse_id: Number($("fw").value),
+      to_warehouse_id: Number($("tw").value),
+      quantity: parseInt($("tq").value, 10),
+    });
+    if (res.ok) { say("msg2", "Transfer ho gaya", true); loadStock(); }
+    else say("msg2", errorText(res.data), false);
+  });
+
+  $("whForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const res = await call("/warehouses", "POST", { name: f.name.value.trim(), location: f.location.value.trim() });
+    if (res.ok) { say("msg0", "Warehouse added", true); f.reset(); loadAll(); }
+    else say("msg0", errorText(res.data), false);
+  });
+
+  adminInit().then((me) => { if (me) loadAll(); });
+</script>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Products - NEXUS INVENTORY{% endblock %}
+{% block content %}
+{% include "_admin_nav.html" %}
+<div class="page wide">
+  <h2>Products</h2>
+  <div class="panel" style="margin-top:0">
+    <h3>Add product</h3>
+    <form id="addForm" class="formgrid">
+      <div><label>SKU</label><input name="sku" required minlength="2" placeholder="LAP-002"></div>
+      <div><label>Name</label><input name="name" required minlength="2" placeholder="Laptop Pro"></div>
+      <div><label>Category</label><input name="category" value="General"></div>
+      <div><label>Price (Rs.)</label><input name="price" type="number" min="0" step="0.01" required></div>
+      <div><label>GST %</label><input name="tax" type="number" min="0" max="100" step="0.01" value="18"></div>
+      <div><button class="btn" type="submit">Add</button></div>
+    </form>
+    <div id="msg" class="msg"></div>
+  </div>
+  <div class="panel"><div id="list"></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', path='js/admin.js') }}"></script>
+<script>
+  async function load() {
+    const r = await call("/products");
+    const box = $("list");
+    box.replaceChildren();
+    const list = r.data || [];
+    if (!list.length) { box.append(h("div", "Abhi koi product nahi hai.", "empty")); return; }
+    const t = h("table");
+    const hd = h("tr");
+    ["ID", "SKU", "Name", "Category", "Price", "GST %", ""].forEach((x, i) =>
+      hd.append(h("th", x, i === 4 || i === 5 ? "num" : "")));
+    t.append(hd);
+    list.forEach((p) => {
+      const tr = h("tr");
+      [p.id, p.sku, p.name, p.category].forEach((v) => tr.append(h("td", String(v))));
+      tr.append(h("td", fmt(p.price), "num"));
+      tr.append(h("td", String(p.tax_percent), "num"));
+      const td = h("td");
+      const ed = h("button", "Edit price", "btn ghost");
+      ed.type = "button";
+      ed.addEventListener("click", async () => {
+        const v = prompt("New price for " + p.name, p.price);
+        if (v === null || v.trim() === "" || isNaN(Number(v)) || Number(v) < 0) return;
+        const res = await call("/products/" + p.id, "PUT", { price: Number(v) });
+        if (res.ok) { say("msg", "Price updated", true); load(); }
+        else say("msg", errorText(res.data), false);
+      });
+      const del = h("button", "Delete", "btn ghost");
+      del.type = "button";
+      del.style.marginLeft = "6px";
+      del.addEventListener("click", async () => {
+        if (!confirm("Delete " + p.name + "? Purane bills safe rahenge.")) return;
+        const res = await call("/products/" + p.id, "DELETE");
+        if (res.ok) { say("msg", "Product deleted", true); load(); }
+        else say("msg", errorText(res.data), false);
+      });
+      td.append(ed, del);
+      tr.append(td);
+      t.append(tr);
+    });
+    box.append(t);
+  }
+
+  $("addForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const res = await call("/products", "POST", {
+      sku: f.sku.value.trim(),
+      name: f.name.value.trim(),
+      category: f.category.value.trim() || "General",
+      price: Number(f.price.value),
+      tax_percent: Number(f.tax.value),
+    });
+    if (res.ok) { say("msg", "Product added", true); f.reset(); f.category.value = "General"; f.tax.value = "18"; load(); }
+    else say("msg", errorText(res.data), false);
+  });
+
+  adminInit().then((me) => { if (me) load(); });
+</script>
+{% endblock %}

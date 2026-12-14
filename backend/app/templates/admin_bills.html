@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Bills - NEXUS INVENTORY{% endblock %}
+{% block content %}
+{% include "_admin_nav.html" %}
+<div class="page wide">
+  <h2>All Bills</h2>
+  <div class="panel" style="margin-top:0"><div id="list"></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', path='js/admin.js') }}"></script>
+<script>
+  async function load() {
+    const r = await call("/bills");
+    const box = $("list");
+    box.replaceChildren();
+    const bills = r.data || [];
+    if (!bills.length) { box.append(h("div", "Abhi koi bill nahi bana.", "empty")); return; }
+    const t = h("table");
+    const hd = h("tr");
+    ["Invoice", "Customer", "Date", "Items", "Total", "Status", ""].forEach((x, i) =>
+      hd.append(h("th", x, i === 4 ? "num" : "")));
+    t.append(hd);
+    bills.forEach((b) => {
+      const tr = h("tr");
+      tr.append(h("td", b.invoice_number));
+      tr.append(h("td", b.customer_name + " (ID " + b.customer_id + ")"));
+      tr.append(h("td", new Date(b.created_at).toLocaleString("en-IN")));
+      tr.append(h("td", b.items.map((i) => i.product_name + " x" + i.quantity).join(", ")));
+      tr.append(h("td", fmt(b.total), "num"));
+      tr.append(h("td", b.payment_status));
+      const td = h("td");
+      const btn = h("button", "Receipt", "btn ghost");
+      btn.type = "button";
+      btn.addEventListener("click", () => openReceipt(b.id));
+      td.append(btn);
+      tr.append(td);
+      t.append(tr);
+    });
+    box.append(t);
+  }
+  adminInit().then((me) => { if (me) load(); });
+</script>
+{% endblock %}

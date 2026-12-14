@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.time import utcnow
-from app.models import Bill, Inventory, Product, Role, User, Warehouse
+from app.models import Bill, BillReturn, Inventory, Product, Role, User, Warehouse
 from app.schemas.dashboard import DailySales, DashboardOut, LowStockItem, RecentBill
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -21,7 +21,9 @@ def build_dashboard(db: Session) -> DashboardOut:
         .where(Role.name == "customer")) or 0
     total_stock = db.scalar(select(func.coalesce(func.sum(Inventory.quantity), 0))) or 0
     total_bills = db.scalar(select(func.count()).select_from(Bill)) or 0
-    total_revenue = db.scalar(select(func.coalesce(func.sum(Bill.total), 0))) or Decimal("0")
+    gross = db.scalar(select(func.coalesce(func.sum(Bill.total), 0))) or Decimal("0")
+    total_refunds = db.scalar(select(func.coalesce(func.sum(BillReturn.refund_amount), 0))) or Decimal("0")
+    total_revenue = gross - total_refunds  # refund ke baad net revenue
 
     low_rows = db.execute(
         select(Inventory, Product, Warehouse)
@@ -57,6 +59,6 @@ def build_dashboard(db: Session) -> DashboardOut:
     return DashboardOut(
         total_products=total_products, total_warehouses=total_warehouses,
         total_customers=total_customers, total_stock_units=int(total_stock),
-        total_bills=total_bills, total_revenue=total_revenue,
+        total_bills=total_bills, total_revenue=total_revenue, total_refunds=total_refunds,
         low_stock=low_stock, sales_last_7_days=sales, recent_bills=recent_bills,
     )

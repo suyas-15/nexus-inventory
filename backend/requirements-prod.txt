@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+alembic
+psycopg[binary]
+pydantic
+pydantic-settings
+python-jose[cryptography]
+argon2-cffi
+jinja2
+python-multipart
+email-validator
+fpdf2

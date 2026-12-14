@@ -6,6 +6,8 @@ from app.api.bills import router as bills_router
 from app.api.dashboard import router as dashboard_router
 from app.api.inventory import router as inventory_router
 from app.api.products import router as products_router
+from app.api.purchasing import router as purchasing_router
+from app.api.returns import router as returns_router
 from app.api.warehouses import router as warehouses_router
 
 app = FastAPI(title="NEXUS INVENTORY", version="1.0.0")
@@ -24,6 +26,8 @@ app.include_router(warehouses_router, prefix="/api/v1")
 app.include_router(inventory_router, prefix="/api/v1")
 app.include_router(bills_router, prefix="/api/v1")
 app.include_router(dashboard_router, prefix="/api/v1")
+app.include_router(purchasing_router, prefix="/api/v1")
+app.include_router(returns_router, prefix="/api/v1")
 
 
 @app.get("/api/v1/health")

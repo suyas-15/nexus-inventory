@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Sign up - NEXUS INVENTORY{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card">
+    <h1 class="brand">NEXUS INVENTORY</h1>
+    <p class="subtitle">Create Account</p>
+    <form id="signupForm">
+      <label for="name">Full Name</label>
+      <input id="name" name="name" type="text" placeholder="Enter your full name" required minlength="2">
+      <label for="email">Email Address</label>
+      <input id="email" name="email" type="email" placeholder="Enter your email" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" placeholder="Enter your password" required minlength="8">
+      <label for="confirm_password">Confirm Password</label>
+      <input id="confirm_password" name="confirm_password" type="password" placeholder="Confirm your password" required>
+      <button class="primary" type="submit">Create Account</button>
+    </form>
+    <div id="msg" class="msg"></div>
+    <div class="alt">Already have an account? <a href="/login">Login</a></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const msg = document.getElementById("msg");
+
+  document.getElementById("signupForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    msg.className = "msg";
+    if (f.password.value !== f.confirm_password.value) {
+      msg.textContent = "Passwords do not match";
+      msg.className = "msg error";
+      return;
+    }
+    const btn = f.querySelector("button");
+    btn.disabled = true;
+    msg.textContent = "";
+    try {
+      const res = await fetch(window.API_BASE + "/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: f.name.value,
+          email: f.email.value,
+          password: f.password.value,
+          confirm_password: f.confirm_password.value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        msg.textContent = errorText(data);
+        msg.className = "msg error";
+      } else {
+        window.location.href = "/login?registered=1";
+      }
+    } catch (err) {
+      msg.textContent = "Server se connect nahi hua. FastAPI chal raha hai?";
+      msg.className = "msg error";
+    }
+    btn.disabled = false;
+  });
+</script>
+{% endblock %}

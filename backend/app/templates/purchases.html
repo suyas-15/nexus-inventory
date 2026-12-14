@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}My Purchases - NEXUS INVENTORY{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h1 class="brand">NEXUS INVENTORY</h1>
+  <a href="/shop">Shop</a>
+  <a href="/purchases" class="active">My Purchases</a>
+  <span class="spacer"></span>
+  <span class="who" id="who"></span>
+  <button id="logoutBtn" type="button">Logout</button>
+</div>
+<div class="page">
+  <h2>My Purchases</h2>
+  <div id="list"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const money = (v) => "Rs. " + Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+
+  function el(tag, text, cls) {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  async function openReceipt(billId) {
+    const w = window.open("", "_blank");
+    const res = await apiFetch("/bills/" + billId + "/receipt");
+    if (!res.ok) { if (w) w.close(); alert("Receipt nahi mili"); return; }
+    w.location = URL.createObjectURL(await res.blob());
+  }
+
+  function render(bills) {
+    const box = document.getElementById("list");
+    box.replaceChildren();
+    if (!bills.length) { box.append(el("div", "Abhi tak koi purchase nahi hui.", "empty")); return; }
+    const table = el("table");
+    const head = el("tr");
+    ["Invoice", "Date", "Items", "Total", "Status", ""].forEach((h, i) => {
+      head.append(el("th", h, i === 3 ? "num" : ""));
+    });
+    table.append(head);
+    bills.forEach((b) => {
+      const tr = el("tr");
+      tr.append(el("td", b.invoice_number));
+      tr.append(el("td", new Date(b.created_at).toLocaleString("en-IN")));
+      tr.append(el("td", b.items.map((i) => i.product_name + " x" + i.quantity +
+        " @ " + money(i.unit_price)).join(", ")));
+      tr.append(el("td", money(b.total), "num"));
+      tr.append(el("td", b.payment_status));
+      const td = el("td");
+      const btn = el("button", "Receipt", "btn ghost");
+      btn.type = "button";
+      btn.addEventListener("click", () => openReceipt(b.id));
+      td.append(btn);
+      tr.append(td);
+      table.append(tr);
+    });
+    box.append(table);
+  }
+
+  document.getElementById("logoutBtn").addEventListener("click", logout);
+
+  (async () => {
+    const me = await apiFetch("/auth/me");
+    if (!me.ok) { window.location.href = "/login"; return; }
+    const user = await me.json();
+    document.getElementById("who").textContent = user.name + " (" + user.role + ")";
+    const res = await apiFetch("/bills");
+    if (res.ok) render(await res.json());
+    else document.getElementById("list").append(el("div", "Purchases load nahi hui.", "empty"));
+  })();
+</script>
+{% endblock %}

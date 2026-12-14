@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}NEXUS INVENTORY{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+  <script>
+    window.API_BASE = "{{ api_base }}";
+    (function () {
+      var t = localStorage.getItem("theme");
+      if (t) document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+</head>
+<body>
+  <button id="themeToggle" class="theme-toggle" type="button">Theme</button>
+  {% block content %}{% endblock %}
+  <script src="{{ url_for('static', path='js/api.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

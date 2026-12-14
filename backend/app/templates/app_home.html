@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Home - NEXUS INVENTORY{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card">
+    <h1 class="brand">NEXUS INVENTORY</h1>
+    <p class="subtitle" id="who">Loading...</p>
+    <span class="badge" id="role"></span>
+    <button class="primary" id="logoutBtn" type="button">Logout</button>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Abhi ye sirf test page hai; aage yahan role ke hisaab se Shop / Dashboard khulenge
+  (async () => {
+    const res = await apiFetch("/auth/me");
+    if (!res.ok) { window.location.href = "/login"; return; }
+    const me = await res.json();
+    if (me.role === "customer") { window.location.href = "/shop"; return; }
+    if (me.role === "admin") { window.location.href = "/admin/products"; return; }
+    document.getElementById("who").textContent = "Welcome, " + me.name + " (" + me.email + ")";
+    document.getElementById("role").textContent = me.role;
+  })();
+  document.getElementById("logoutBtn").addEventListener("click", logout);
+</script>
+{% endblock %}

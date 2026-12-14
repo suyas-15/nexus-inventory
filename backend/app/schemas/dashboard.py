@@ -32,6 +32,7 @@ class DashboardOut(BaseModel):
     total_stock_units: int
     total_bills: int
     total_revenue: Decimal
+    total_refunds: Decimal
     low_stock: list[LowStockItem]
     sales_last_7_days: list[DailySales]
     recent_bills: list[RecentBill]
