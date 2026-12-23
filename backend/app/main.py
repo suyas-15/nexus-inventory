@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.audit import router as audit_router
 from app.api.auth import router as auth_router
 from app.api.bills import router as bills_router
 from app.api.dashboard import router as dashboard_router
@@ -26,6 +27,7 @@ app.include_router(warehouses_router, prefix="/api/v1")
 app.include_router(inventory_router, prefix="/api/v1")
 app.include_router(bills_router, prefix="/api/v1")
 app.include_router(dashboard_router, prefix="/api/v1")
+app.include_router(audit_router, prefix="/api/v1")
 app.include_router(purchasing_router, prefix="/api/v1")
 app.include_router(returns_router, prefix="/api/v1")
 

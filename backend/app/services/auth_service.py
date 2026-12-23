@@ -32,6 +32,7 @@ from app.models import RefreshToken
 from app.schemas.auth import TokenResponse
 from app.security.jwt import create_access_token, create_refresh_token, decode_token
 from app.security.password import verify_password
+from app.security.ratelimit import clear, is_blocked, record_failure
 
 
 def _issue_tokens(db: Session, user: User) -> TokenResponse:
@@ -43,10 +44,16 @@ def _issue_tokens(db: Session, user: User) -> TokenResponse:
 
 
 def login_user(db: Session, email: str, password: str) -> TokenResponse:
-    user = db.scalar(select(User).where(User.email == email.lower()))
+    key = email.lower()
+    if is_blocked(key):
+        raise HTTPException(status_code=429,
+                            detail="Too many failed attempts. Try again in 10 minutes")
+    user = db.scalar(select(User).where(User.email == key))
     # Same error dono cases mein, taaki pata na chale ki email sahi tha ya password
     if not user or not verify_password(password, user.password_hash):
+        record_failure(key)
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    clear(key)  # sahi login par counter zero
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is deactivated")
     return _issue_tokens(db, user)
